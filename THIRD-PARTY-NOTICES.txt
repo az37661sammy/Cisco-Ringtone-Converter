@@ -1,0 +1,52 @@
+﻿Cisco Ringtone Converter v1.1.0
+Copyright (c) 2026 az37661sammy
+
+APPLICATION LICENSE
+MIT License. See LICENSE.
+
+THIRD-PARTY SOFTWARE
+
+Python 3.12.10
+License: Python Software Foundation License
+https://www.python.org/
+
+CustomTkinter 6.0.0
+Author: Tom Schimansky
+License: CC0 1.0 Universal
+https://github.com/TomSchimansky/CustomTkinter
+
+ImageIO-FFmpeg 0.8.2
+Author: ImageIO contributors
+License: BSD-2-Clause
+https://github.com/imageio/imageio-ffmpeg
+
+FFmpeg 9.0.2 Essentials Build
+Copyright: FFmpeg developers
+Build provider: Gyan.dev
+License: GNU GPL version 3 or later
+https://ffmpeg.org/
+https://www.gyan.dev/ffmpeg/builds/
+
+PyInstaller 6.22.3
+License: GPLv2 or later with special exception
+https://pyinstaller.org/
+
+DarkDetect 0.8.0
+Author: Alberto Sottile
+License: BSD-3-Clause
+https://github.com/albertosottile/darkdetect
+
+Packaging 26.4
+License: Apache-2.0 OR BSD-2-Clause
+https://github.com/pypa/packaging
+
+DISCLAIMER
+
+This is an independent community-developed application.
+It is not affiliated with, endorsed by, or sponsored by
+Cisco Systems, Inc.
+
+Cisco and related trademarks belong to their respective
+owners.
+
+Third-party components retain their respective licenses.

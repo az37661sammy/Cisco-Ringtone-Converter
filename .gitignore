@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Build output
+build/
+dist/
+release/
+
+# Backup files
+*-v1.0.py
+*.bak
+
+# Editor settings
+.vscode/
+
+# Windows
+Thumbs.db
+Desktop.ini
