@@ -19,3 +19,8 @@ release/
 # Windows
 Thumbs.db
 Desktop.ini
+
+# Local binaries and generated build files
+/bin/ffmpeg.exe
+/*.spec
+/main.py

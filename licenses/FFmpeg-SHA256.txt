@@ -1,1 +1,12 @@
-3256173F3F8BFFD7DF12227C68ADF68025EDB1832273A9530688A7BB1ED8EDEC  ffmpeg-win-x86_64-v9.0.2.exe
+FFmpeg 8.0.3 - Custom Windows x64 Build
+
+Source archive: ffmpeg-8.0.3.tar.xz
+SHA256:
+6136812ea6d4e68bdba27e33c2a94382711cdf4f8602ffef056ff792bd6f9818
+
+Compiled executable: ffmpeg.exe
+SHA256:
+ee9a6eaa8b9c6817a154dc467dc1ef61fa5ef69f71b96842803ecd165dd93588
+
+License: GNU LGPL version 2.1 or later
+Official source: https://ffmpeg.org/releases/

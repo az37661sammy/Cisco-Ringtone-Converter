@@ -1,6 +1,32 @@
-﻿import subprocess
+import subprocess
+import math
 from pathlib import Path
-import imageio_ffmpeg
+import os
+import sys
+import shutil
+
+def get_ffmpeg_exe():
+    override = os.environ.get("CISCO_FFMPEG_PATH")
+    if override:
+        if Path(override).is_file():
+            return str(Path(override).resolve())
+        raise FileNotFoundError("Custom FFmpeg executable not found.")
+
+    if getattr(sys, "frozen", False):
+        external = Path(sys.executable).resolve().parent / "ffmpeg.exe"
+        if external.is_file():
+            return str(external)
+
+    bundled = Path(__file__).resolve().parent / "bin" / "ffmpeg.exe"
+    if bundled.is_file():
+        return str(bundled)
+
+    installed = shutil.which("ffmpeg")
+    if installed:
+        return installed
+
+    raise FileNotFoundError("FFmpeg executable not found.")
+
 
 SAMPLE_RATE = 8000
 MIN_SAMPLES = 240
@@ -16,7 +42,7 @@ def convert_to_raw(
     input_file,
     output_file,
     start_time=0.0,
-    duration=2.01,
+    duration=30.0,
     volume=100
 ):
     source = Path(input_file)
@@ -34,13 +60,13 @@ def convert_to_raw(
     if not start_time >= 0:
         raise ValueError("Invalid start time.")
 
-    if not 0.03 <= duration <= 2.01:
-        raise ValueError("Duration must be between 0.03 and 2.01 seconds.")
+    if duration is not None and (not math.isfinite(duration) or duration < 0.03):
+        raise ValueError("Duration must be at least 0.03 seconds.")
 
     if not 0 <= volume <= 200:
         raise ValueError("Volume must be between 0 and 200 percent.")
 
-    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    ffmpeg = get_ffmpeg_exe()
 
     command = [
         ffmpeg,
@@ -49,7 +75,7 @@ def convert_to_raw(
         "-nostdin",
         "-ss", str(start_time),
         "-i", str(source),
-        "-t", str(duration),
+        *([] if duration is None else ["-t", str(duration)]),
         "-vn",
         "-ac", "1",
         "-ar", str(SAMPLE_RATE),
@@ -72,7 +98,7 @@ def convert_to_raw(
             result.stderr.decode(errors="replace")
         )
 
-    audio = result.stdout[:MAX_SAMPLES]
+    audio = result.stdout
 
     if not audio:
         raise ValueError("No audio found in the selected range.")
@@ -101,7 +127,7 @@ def convert_to_rwb(
     input_file,
     output_file,
     start_time=0.0,
-    duration=9.99,
+    duration=30.0,
     volume=100
 ):
     source = Path(input_file)
@@ -119,20 +145,20 @@ def convert_to_rwb(
     if not start_time >= 0:
         raise ValueError("Invalid start time.")
 
-    if not 0.015 <= duration <= 9.99:
-        raise ValueError("Duration must be between 0.015 and 9.99 seconds.")
+    if duration is not None and (not math.isfinite(duration) or duration < 0.015):
+        raise ValueError("Duration must be at least 0.015 seconds.")
 
     if not 0 <= volume <= 200:
         raise ValueError("Volume must be between 0 and 200 percent.")
 
     command = [
-        imageio_ffmpeg.get_ffmpeg_exe(),
+        get_ffmpeg_exe(),
         "-hide_banner",
         "-loglevel", "error",
         "-nostdin",
         "-ss", str(start_time),
         "-i", str(source),
-        "-t", str(duration),
+        *([] if duration is None else ["-t", str(duration)]),
         "-vn",
         "-ac", "1",
         "-ar", "16000",
@@ -155,7 +181,7 @@ def convert_to_rwb(
             result.stderr.decode(errors="replace")
         )
 
-    audio = result.stdout[:319680]
+    audio = result.stdout
 
     if not audio:
         raise ValueError("No audio found in the selected range.")

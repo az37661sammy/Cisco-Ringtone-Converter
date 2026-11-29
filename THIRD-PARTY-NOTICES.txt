@@ -1,4 +1,4 @@
-﻿Cisco Ringtone Converter v1.1.0
+Cisco Ringtone Converter v1.1.0
 Copyright (c) 2026 az37661sammy
 
 APPLICATION LICENSE
@@ -10,22 +10,64 @@ Python 3.12.10
 License: Python Software Foundation License
 https://www.python.org/
 
+Tcl/Tk
+License: Tcl/Tk permissive license
+https://www.tcl-lang.org/
+
 CustomTkinter 6.0.0
 Author: Tom Schimansky
 License: CC0 1.0 Universal
 https://github.com/TomSchimansky/CustomTkinter
 
-ImageIO-FFmpeg 0.8.2
-Author: ImageIO contributors
-License: BSD-2-Clause
-https://github.com/imageio/imageio-ffmpeg
+TkinterDnD2 0.7.0
+License: MIT
+https://github.com/Eliav2/tkinterdnd2
 
-FFmpeg 9.0.2 Essentials Build
-Copyright: FFmpeg developers
-Build provider: Gyan.dev
-License: GNU GPL version 3 or later
+tkDnD 2.10.3
+Copyright: George Petasis and contributors
+License: Permissive Tcl/Tk-style license
+https://github.com/petasis/tkdnd
+
+FFmpeg 8.0.3
+Copyright (c) 2000-2026 the FFmpeg developers
+Build provider: Cisco Ringtone Converter project
+License: GNU LGPL version 2.1 or later
 https://ffmpeg.org/
-https://www.gyan.dev/ffmpeg/builds/
+
+This application uses a custom Windows x64 FFmpeg executable
+with GPL and nonfree components disabled.
+
+FFmpeg runs as a separate executable. Users may replace it
+with a compatible executable using the CISCO_FFMPEG_PATH
+environment variable.
+
+FFmpeg license, build configuration, and SHA256 checksums
+are provided in the licenses directory.
+
+Corresponding FFmpeg source and build instructions are
+to accompany the binary release.
+
+Independent JPEG Group (IJG)
+
+This software is based in part on the work of the
+Independent JPEG Group.
+
+The bundled FFmpeg executable includes IJG-derived code.
+Original copyright and license notices are provided in
+licenses/ijg/.
+
+The Cisco Ringtone Converter project has made no changes
+to the three IJG-derived source files supplied with
+FFmpeg 8.0.3.
+
+MinGW-w64 Runtime
+License: See licenses/compiler-runtime/crt/
+https://www.mingw-w64.org/
+
+GCC Runtime Library
+License: GNU GPL v3 with GCC Runtime Library Exception
+See licenses/compiler-runtime/libgcc/
+https://gcc.gnu.org/
 
 PyInstaller 6.22.3
 License: GPLv2 or later with special exception

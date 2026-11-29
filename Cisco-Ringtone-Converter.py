@@ -1,22 +1,26 @@
 import customtkinter as ctk
+from tkinterdnd2 import DND_FILES, TkinterDnD
 from tkinter import filedialog, messagebox
 from pathlib import Path
 import subprocess
 import tempfile
 import winsound
 import wave
+import webbrowser
+import zipfile
 
-from converter import convert_to_raw, convert_to_rwb
+from converter import convert_to_raw, convert_to_rwb, SUPPORTED_FORMATS
 
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
 
 
-class RingtoneConverter(ctk.CTk):
+class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def __init__(self):
         super().__init__()
+        self.TkdndVersion = TkinterDnD._require(self)
 
         self.title("Cisco Ringtone Converter")
         self.geometry("720x800")
@@ -24,13 +28,19 @@ class RingtoneConverter(ctk.CTk):
 
         self.source_file = None
         self.preview_audio = None
+        self.preview_timer = None
 
         self.start_time = ctk.StringVar(value="0.00")
-        self.duration = ctk.StringVar(value="2.01")
+        self.duration = ctk.StringVar(value="30.00")
         self.volume = ctk.DoubleVar(value=100)
 
         self.output_format = ctk.StringVar(value="RAW")
         self.build_interface()
+        self.protocol("WM_DELETE_WINDOW", self.close_app)
+
+    def close_app(self):
+        self.stop_preview()
+        self.destroy()
 
     def build_interface(self):
 
@@ -42,11 +52,11 @@ class RingtoneConverter(ctk.CTk):
 
         ctk.CTkLabel(
             self,
-            text="Convert audio into Cisco Enterprise ringtones",
+            text="Extended ringtone lengths depend on phone compatibility",
             text_color="gray"
         ).pack(pady=(0, 20))
 
-        panel = ctk.CTkFrame(self, corner_radius=12)
+        panel = ctk.CTkScrollableFrame(self, corner_radius=12)
         panel.pack(fill="both", expand=True, padx=25, pady=10)
 
         ctk.CTkLabel(
@@ -54,6 +64,40 @@ class RingtoneConverter(ctk.CTk):
             text="Source audio file",
             font=ctk.CTkFont(size=16, weight="bold")
         ).pack(anchor="w", padx=20, pady=(20, 8))
+
+        self.drop_zone = ctk.CTkFrame(
+            panel,
+            height=90,
+            corner_radius=10,
+            border_width=2,
+            border_color="#367BB0"
+        )
+        self.drop_zone.pack(fill="x", padx=20, pady=(0, 12))
+
+        self.drop_title = ctk.CTkLabel(
+            self.drop_zone,
+            text="Drag & Drop Audio File Here",
+            font=ctk.CTkFont(size=18, weight="bold"),
+            text_color="#559ED8"
+        )
+        self.drop_title.pack(pady=(12, 2))
+
+        self.drop_subtitle = ctk.CTkLabel(
+            self.drop_zone,
+            text="MP3, WAV, FLAC, M4A, OGG, AAC, WMA",
+            text_color="gray"
+        )
+        self.drop_subtitle.pack(pady=(0, 12))
+
+        for widget in (
+            self.drop_zone,
+            self.drop_title,
+            self.drop_subtitle
+        ):
+            widget.drop_target_register(DND_FILES)
+            widget.dnd_bind("<<Drop>>", self.drop_file)
+            widget.dnd_bind("<<DropEnter>>", self.drag_enter)
+            widget.dnd_bind("<<DropLeave>>", self.drag_leave)
 
         file_row = ctk.CTkFrame(panel, fg_color="transparent")
         file_row.pack(fill="x", padx=20)
@@ -97,7 +141,7 @@ class RingtoneConverter(ctk.CTk):
             row=0, column=0, padx=5, sticky="w"
         )
 
-        ctk.CTkLabel(trim, text="Duration (seconds)").grid(
+        ctk.CTkLabel(trim, text="Duration (seconds or full)").grid(
             row=0, column=1, padx=5, sticky="w"
         )
 
@@ -158,7 +202,7 @@ class RingtoneConverter(ctk.CTk):
             specs,
             text=(
                 "8,000 Hz  |  G.711 mu-law  |  Mono\n"
-                "8-bit  |  Maximum 2.01 seconds"
+                "8-bit  |  Custom duration supported"
             )
         )
         self.specs_text.pack(pady=(0, 10))
@@ -186,6 +230,199 @@ class RingtoneConverter(ctk.CTk):
             text_color="gray",
             font=ctk.CTkFont(size=12)
         ).pack(pady=12)
+
+        ctk.CTkButton(
+            self,
+            text="About & Licenses",
+            width=160,
+            height=28,
+            fg_color="transparent",
+            border_width=1,
+            command=self.show_about
+        ).pack(pady=(0, 12))
+
+    def show_about(self):
+        existing = getattr(self, "about_window", None)
+
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            existing.focus()
+            return
+
+        window = ctk.CTkToplevel(self)
+        self.about_window = window
+        window.title("About & Licenses")
+        window.geometry("480x580")
+        window.minsize(440, 540)
+        window.transient(self)
+
+        panel = ctk.CTkScrollableFrame(window)
+        panel.pack(fill="both", expand=True, padx=15, pady=15)
+
+        ctk.CTkLabel(
+            panel,
+            text="Cisco Ringtone Converter",
+            font=ctk.CTkFont(size=24, weight="bold")
+        ).pack(pady=(15, 5))
+
+        ctk.CTkLabel(
+            panel,
+            text="Version 1.1.0\\nDeveloped by az37661sammy"
+        ).pack(pady=5)
+
+        ctk.CTkLabel(
+            panel,
+            text="Application License: MIT\\n"
+                 "FFmpeg 8.0.3: LGPL 2.1 or later"
+        ).pack(pady=15)
+
+        root = Path(__file__).resolve().parent
+
+        actions = [
+            ("View Application License",
+             lambda: self.view_license(root / "LICENSE")),
+            ("View Third-Party Notices",
+             lambda: self.view_license(
+                 root / "THIRD-PARTY-NOTICES.txt")),
+            ("View FFmpeg License",
+             lambda: self.view_license(
+                 root / "licenses" / "FFmpeg-LGPL-2.1.txt")),
+            ("Export All License Files",
+             self.export_licenses),
+            ("GitHub Repository",
+             lambda: webbrowser.open(
+                 "https://github.com/az37661sammy/"
+                 "Cisco-Ringtone-Converter")),
+            ("FFmpeg Source Code",
+             lambda: webbrowser.open(
+                 "https://github.com/az37661sammy/"
+                 "Cisco-Ringtone-Converter/releases"))
+        ]
+
+        for label, action in actions:
+            ctk.CTkButton(
+                panel,
+                text=label,
+                command=action,
+                height=34
+            ).pack(fill="x", padx=20, pady=5)
+
+        ctk.CTkLabel(
+            panel,
+            text="Independent community project.\\n"
+                 "Not affiliated with Cisco Systems, Inc.",
+            text_color="gray",
+            wraplength=380
+        ).pack(pady=15)
+
+    def view_license(self, path):
+        try:
+            content = path.read_text(
+                encoding="utf-8-sig", errors="replace"
+            )
+
+            window = ctk.CTkToplevel(self)
+            window.title(path.name)
+            window.geometry("720x600")
+            window.transient(self.about_window)
+
+            viewer = ctk.CTkTextbox(window, wrap="word")
+            viewer.pack(
+                fill="both", expand=True, padx=15, pady=15
+            )
+            viewer.insert("1.0", content)
+            viewer.configure(state="disabled")
+
+        except Exception as error:
+            messagebox.showerror(
+                "License Error", str(error),
+                parent=self.about_window
+            )
+
+    def export_licenses(self):
+        try:
+            root = Path(__file__).resolve().parent
+
+            output = filedialog.asksaveasfilename(
+                parent=self.about_window,
+                title="Export License Files",
+                initialfile="Cisco-Ringtone-Converter-Licenses.zip",
+                defaultextension=".zip",
+                filetypes=[("ZIP archive", "*.zip")]
+            )
+
+            if not output:
+                return
+
+            files = [
+                root / "LICENSE",
+                root / "THIRD-PARTY-NOTICES.txt"
+            ]
+
+            files.extend(
+                p for p in (root / "licenses").rglob("*")
+                if p.is_file()
+            )
+
+            with zipfile.ZipFile(
+                output, "w", zipfile.ZIP_DEFLATED
+            ) as archive:
+                for file in files:
+                    archive.write(
+                        file, file.relative_to(root).as_posix()
+                    )
+
+            messagebox.showinfo(
+                "Export Successful",
+                "License files saved to:\\n" + output,
+                parent=self.about_window
+            )
+
+        except Exception as error:
+            messagebox.showerror(
+                "Export Error", str(error),
+                parent=self.about_window
+            )
+
+    def drag_enter(self, event):
+        self.drop_zone.configure(border_color="#65C18C")
+        self.drop_title.configure(text="Drop Audio File Here")
+        return "copy"
+
+    def drag_leave(self, event):
+        self.drop_zone.configure(border_color="#367BB0")
+        self.drop_title.configure(text="Drag & Drop Audio File Here")
+
+    def drop_file(self, event):
+        self.drag_leave(event)
+        files = self.tk.splitlist(event.data)
+
+        if len(files) != 1:
+            messagebox.showwarning(
+                "Select One File",
+                "Please drop one audio file at a time."
+            )
+            return "refuse_drop"
+
+        source = Path(files[0])
+
+        if not source.is_file() or source.suffix.lower() not in SUPPORTED_FORMATS:
+            messagebox.showerror(
+                "Unsupported File",
+                "Please drop a supported audio file."
+            )
+            return "refuse_drop"
+
+        self.stop_preview()
+        self.source_file = str(source)
+        self.file_entry.delete(0, "end")
+        self.file_entry.insert(0, str(source))
+
+        self.status.configure(
+            text=f"Audio file selected: {source.name}",
+            text_color="#65C18C"
+        )
+        return "copy"
 
     def browse_file(self):
         filename = filedialog.askopenfilename(
@@ -219,7 +456,7 @@ class RingtoneConverter(ctk.CTk):
         return {
             "input_file": source,
             "start_time": float(self.start_time.get()),
-            "duration": float(self.duration.get()),
+            "duration": None if self.duration.get().strip().lower() == "full" else float(self.duration.get()),
             "volume": self.volume.get()
         }
 
@@ -227,22 +464,22 @@ class RingtoneConverter(ctk.CTk):
         self.stop_preview()
 
         if value == "RWB":
-            self.duration.set("9.99")
+            pass
             self.specs_title.configure(
                 text="Cisco RWB Output Format"
             )
             self.specs_text.configure(
                 text="16,000 Hz  |  Signed PCM  |  Mono\n"
-                     "16-bit  |  Maximum 9.99 seconds"
+                     "16-bit  |  Custom duration supported"
             )
         else:
-            self.duration.set("2.01")
+            pass
             self.specs_title.configure(
                 text="Cisco RAW Output Format"
             )
             self.specs_text.configure(
                 text="8,000 Hz  |  G.711 mu-law  |  Mono\n"
-                     "8-bit  |  Maximum 2.01 seconds"
+                     "8-bit  |  Custom duration supported"
             )
 
         self.convert_button.configure(
@@ -261,7 +498,7 @@ class RingtoneConverter(ctk.CTk):
 
     def preview(self):
         try:
-            import imageio_ffmpeg
+            from converter import get_ffmpeg_exe
 
             self.stop_preview()
             settings = self.get_settings()
@@ -282,7 +519,7 @@ class RingtoneConverter(ctk.CTk):
 
             subprocess.run(
                 [
-                    imageio_ffmpeg.get_ffmpeg_exe(),
+                    get_ffmpeg_exe(),
                     "-hide_banner",
                     "-loglevel", "error",
                     "-f", "s16le" if wideband else "mulaw",
@@ -297,6 +534,12 @@ class RingtoneConverter(ctk.CTk):
                 creationflags=subprocess.CREATE_NO_WINDOW
             )
 
+            with wave.open(str(wav_file), "rb") as audio:
+                playback_ms = (
+                    audio.getnframes() * 1000
+                    + audio.getframerate() - 1
+                ) // audio.getframerate()
+
             winsound.PlaySound(
                 str(wav_file),
                 winsound.SND_FILENAME | winsound.SND_ASYNC
@@ -307,11 +550,28 @@ class RingtoneConverter(ctk.CTk):
                 text_color="#65C18C"
             )
 
+            self.preview_timer = self.after(
+                playback_ms + 100,
+                self.preview_finished
+            )
+
         except Exception as error:
             self.stop_preview()
             messagebox.showerror("Preview Error", str(error))
 
+    def preview_finished(self):
+        self.preview_timer = None
+        self.stop_preview()
+        self.status.configure(
+            text="Preview finished",
+            text_color="#65C18C"
+        )
+
     def stop_preview(self):
+        if self.preview_timer is not None:
+            self.after_cancel(self.preview_timer)
+            self.preview_timer = None
+
         winsound.PlaySound(None, 0)
 
         folder = getattr(self, "preview_folder", None)

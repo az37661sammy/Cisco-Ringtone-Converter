@@ -1,4 +1,4 @@
-﻿[Setup]
+[Setup]
 AppId=CiscoRingtoneConverter
 AppName=Cisco Ringtone Converter
 AppVersion=1.1.0
@@ -26,7 +26,13 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 [Files]
 Source: "dist\Cisco-Ringtone-Converter-Portable.exe"; DestDir: "{app}"; DestName: "Cisco-Ringtone-Converter.exe"; Flags: ignoreversion
 
+Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
+
 [Icons]
+Name: "{group}\Third-Party Notices"; Filename: "{app}\THIRD-PARTY-NOTICES.txt"
+
 Name: "{group}\Cisco Ringtone Converter"; Filename: "{app}\Cisco-Ringtone-Converter.exe"
 Name: "{group}\Uninstall Cisco Ringtone Converter"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Cisco Ringtone Converter"; Filename: "{app}\Cisco-Ringtone-Converter.exe"; Tasks: desktopicon
