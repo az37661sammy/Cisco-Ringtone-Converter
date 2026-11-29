@@ -23,6 +23,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
         self.TkdndVersion = TkinterDnD._require(self)
 
         self.title("Cisco Ringtone Converter")
+        self.iconbitmap(str(Path(__file__).resolve().parent / "assets" / "app.ico"))
         self.geometry("720x800")
         self.minsize(680, 800)
 

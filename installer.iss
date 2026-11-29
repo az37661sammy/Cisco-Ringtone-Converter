@@ -1,4 +1,5 @@
 [Setup]
+SetupIconFile=assets\setup.ico
 AppId=CiscoRingtoneConverter
 AppName=Cisco Ringtone Converter
 AppVersion=1.1.0

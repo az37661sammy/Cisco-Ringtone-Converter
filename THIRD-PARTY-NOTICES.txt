@@ -16,7 +16,7 @@ https://www.tcl-lang.org/
 
 CustomTkinter 6.0.0
 Author: Tom Schimansky
-License: CC0 1.0 Universal
+License: MIT License
 https://github.com/TomSchimansky/CustomTkinter
 
 TkinterDnD2 0.7.0
@@ -92,3 +92,8 @@ Cisco and related trademarks belong to their respective
 owners.
 
 Third-party components retain their respective licenses.
+
+Application Icon
+The application icon is reused from CustomTkinter.
+Copyright (c) 2023 Tom Schimansky.
+See licenses/customtkinter/LICENSE.
