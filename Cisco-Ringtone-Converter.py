@@ -227,7 +227,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
         ctk.CTkLabel(
             self,
-            text="Cisco Enterprise Phone Features and Shortcuts | v1.1.0",
+            text="Cisco Ringtone Converter | v1.1.0",
             text_color="gray",
             font=ctk.CTkFont(size=12)
         ).pack(pady=12)
