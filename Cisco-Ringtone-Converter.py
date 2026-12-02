@@ -372,12 +372,12 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
         ctk.CTkLabel(
             panel,
-            text=f"Version {APP_VERSION}\\nDeveloped by az37661sammy"
+            text=f"Version {APP_VERSION}\nDeveloped by az37661sammy"
         ).pack(pady=5)
 
         ctk.CTkLabel(
             panel,
-            text="Application License: MIT\\n"
+            text="Application License: MIT\n"
                  "FFmpeg 8.0.3: LGPL 2.1 or later"
         ).pack(pady=15)
 
