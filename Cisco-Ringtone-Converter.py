@@ -634,5 +634,42 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
 
 if __name__ == "__main__":
-    app = RingtoneConverter()
-    app.mainloop()
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    kernel32.CloseHandle.restype = ctypes.c_bool
+
+    user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
+    user32.FindWindowW.restype = ctypes.c_void_p
+    user32.IsIconic.argtypes = [ctypes.c_void_p]
+    user32.IsIconic.restype = ctypes.c_bool
+    user32.ShowWindowAsync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    user32.ShowWindowAsync.restype = ctypes.c_bool
+    user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
+    user32.SetForegroundWindow.restype = ctypes.c_bool
+
+    mutex = kernel32.CreateMutexW(None, False, "Local\\CiscoRingtoneConverter_SingleInstance_v1")
+    if not mutex:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    already_running = ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
+
+    try:
+        if already_running:
+            hwnd = user32.FindWindowW(None, "Cisco Ringtone Converter")
+            if hwnd:
+                if user32.IsIconic(hwnd):
+                    user32.ShowWindowAsync(hwnd, 9)  # SW_RESTORE
+                else:
+                    user32.ShowWindowAsync(hwnd, 5)  # SW_SHOW
+                user32.SetForegroundWindow(hwnd)
+        else:
+            app = RingtoneConverter()
+            app.mainloop()
+    finally:
+        kernel32.CloseHandle(mutex)
