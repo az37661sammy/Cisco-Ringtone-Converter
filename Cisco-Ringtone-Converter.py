@@ -10,6 +10,7 @@ import webbrowser
 import zipfile
 
 from converter import convert_to_raw, convert_to_rwb, SUPPORTED_FORMATS
+from waveform_editor import open_waveform_editor
 from ringlist_generator import open_ringlist_generator
 
 
@@ -158,6 +159,14 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             textvariable=self.duration,
             width=150
         ).grid(row=1, column=1, padx=5, pady=5)
+
+        ctk.CTkButton(
+            panel,
+            text="Visual Waveform Editor",
+            height=40,
+            font=ctk.CTkFont(size=15, weight="bold"),
+            command=lambda: open_waveform_editor(self)
+        ).pack(fill="x", padx=20, pady=(4, 8))
 
         self.volume_label = ctk.CTkLabel(
             panel,
