@@ -8,13 +8,45 @@ import winsound
 import wave
 import webbrowser
 import zipfile
+import json
+import os
 
 from converter import convert_to_raw, convert_to_rwb, SUPPORTED_FORMATS
 from waveform_editor import open_waveform_editor
 from ringlist_generator import open_ringlist_generator
 
 
-ctk.set_appearance_mode("dark")
+def _appearance_settings_file():
+    base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / ".config"))
+    return base / "CiscoRingtoneConverter" / "settings.json"
+
+
+def _load_appearance_preference():
+    try:
+        data = json.loads(_appearance_settings_file().read_text(encoding="utf-8"))
+        value = data.get("appearance", "Dark")
+        return value if value in ("Light", "Dark", "System") else "Dark"
+    except (OSError, ValueError, TypeError, AttributeError):
+        return "Dark"
+
+
+def _save_appearance_preference(value):
+    path = _appearance_settings_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Preserve any other settings this app may already have.
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            data = {}
+    except (OSError, ValueError, TypeError):
+        data = {}
+    data["appearance"] = value
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+ctk.set_appearance_mode(_load_appearance_preference().lower())
 ctk.set_default_color_theme("blue")
 
 
@@ -41,6 +73,15 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
         self.build_interface()
         self.protocol("WM_DELETE_WINDOW", self.close_app)
 
+    def change_appearance(self, value):
+        if value not in ("Light", "Dark", "System"):
+            return
+        ctk.set_appearance_mode(value.lower())
+        try:
+            _save_appearance_preference(value)
+        except OSError as exc:
+            messagebox.showwarning("Appearance Preference", f"Could not save appearance preference:\n{exc}")
+
     def close_app(self):
         self.stop_preview()
         self.destroy()
@@ -58,6 +99,18 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             text="Extended ringtone lengths depend on phone compatibility",
             text_color="gray"
         ).pack(pady=(0, 20))
+
+        appearance_row = ctk.CTkFrame(self, fg_color="transparent")
+        appearance_row.pack(fill="x", padx=30, pady=(0, 4))
+        ctk.CTkLabel(appearance_row, text="Appearance:").pack(side="left")
+        self.appearance_menu = ctk.CTkOptionMenu(
+            appearance_row,
+            values=["Light", "Dark", "System"],
+            command=self.change_appearance,
+            width=130
+        )
+        self.appearance_menu.set(_load_appearance_preference())
+        self.appearance_menu.pack(side="left", padx=(12, 0))
 
         panel = ctk.CTkScrollableFrame(self, corner_radius=12)
         panel.pack(fill="both", expand=True, padx=25, pady=10)
