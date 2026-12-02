@@ -5,6 +5,7 @@ from xml.sax.saxutils import escape
 import customtkinter as ctk
 import sys
 from tkinter import filedialog, messagebox
+from tkinterdnd2 import DND_FILES
 
 MAX_RINGS = 50
 MAX_NAME = 25
@@ -104,6 +105,21 @@ class RinglistWindow(ctk.CTkToplevel):
         self.out_label.pack(side='left', padx=12)
         ctk.CTkButton(format_row, text='Add files', width=105, command=self.add_files).pack(side='right')
 
+        drop_area = ctk.CTkFrame(outer, height=72, border_width=2,
+                                 border_color='#367BB0', corner_radius=10)
+        drop_area.pack(fill='x', padx=14, pady=(12, 3))
+        drop_area.pack_propagate(False)
+        drop_label = ctk.CTkLabel(
+            drop_area,
+            text='Drag & Drop .RAW or .RWB Files Here\n(or use Add files)',
+            font=ctk.CTkFont(size=15, weight='bold'),
+            text_color='#559ED8',
+        )
+        drop_label.pack(fill='both', expand=True, padx=8, pady=4)
+        for target in (drop_area, drop_label):
+            target.drop_target_register(DND_FILES)
+            target.dnd_bind('<<Drop>>', self._drop_files)
+
         self.counter = ctk.CTkLabel(outer, text='0 ringtones selected', text_color='gray')
         self.counter.pack(anchor='w', padx=18, pady=(12, 2))
         self.rows = ctk.CTkScrollableFrame(outer, height=270)
@@ -122,6 +138,19 @@ class RinglistWindow(ctk.CTkToplevel):
     def add_files(self):
         paths = filedialog.askopenfilenames(parent=self, title='Add Cisco ringtone files',
                                             filetypes=[('Cisco ringtone files', '*.raw *.rwb'), ('All files', '*.*')])
+        self._import_paths(paths)
+
+    def _drop_files(self, event):
+        # Tk parses Windows Explorer drag data, including paths with spaces.
+        try:
+            paths = self.tk.splitlist(event.data)
+        except Exception as exc:
+            messagebox.showerror('Cannot read dropped files', str(exc), parent=self)
+            return 'break'
+        self._import_paths(paths)
+        return 'break'
+
+    def _import_paths(self, paths):
         existing = {item[0].lower() for item in self.entries}
         rejected = []
         for path in paths:
