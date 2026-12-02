@@ -15,6 +15,8 @@ from converter import convert_to_raw, convert_to_rwb, SUPPORTED_FORMATS
 from waveform_editor import open_waveform_editor
 from ringlist_generator import open_ringlist_generator
 
+APP_VERSION = "1.2.0"
+
 
 def _appearance_settings_file():
     base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / ".config"))
@@ -72,6 +74,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
         self.output_format = ctk.StringVar(value="RAW")
         self.build_interface()
         self.protocol("WM_DELETE_WINDOW", self.close_app)
+        self.after(2500, self._begin_github_update_check)
 
     def change_appearance(self, value):
         if value not in ("Light", "Dark", "System"):
@@ -81,6 +84,37 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             _save_appearance_preference(value)
         except OSError as exc:
             messagebox.showwarning("Appearance Preference", f"Could not save appearance preference:\n{exc}")
+
+    def _begin_github_update_check(self):
+        """Check in a background worker; keep all Tk UI calls on the main thread."""
+        import queue
+        import threading
+        from github_update_checker import check_for_update
+
+        self._github_update_result = queue.Queue(maxsize=1)
+
+        def worker():
+            self._github_update_result.put(check_for_update(APP_VERSION))
+
+        threading.Thread(target=worker, daemon=True, name="GitHubUpdateCheck").start()
+        self.after(250, self._finish_github_update_check)
+
+    def _finish_github_update_check(self):
+        import queue
+        try:
+            release = self._github_update_result.get_nowait()
+        except queue.Empty:
+            self.after(250, self._finish_github_update_check)
+            return
+
+        if release and messagebox.askyesno(
+            "Cisco Ringtone Converter Update Available",
+            f"A newer version ({release['version']}) is available on GitHub.\n\n"
+            f"You have version {APP_VERSION}.\n\n"
+            "Would you like to open its official GitHub release page?",
+            parent=self,
+        ):
+            webbrowser.open(release["url"])
 
     def close_app(self):
         self.stop_preview()
@@ -297,7 +331,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
         ctk.CTkLabel(
             self,
-            text="Cisco Ringtone Converter | v1.2.0",
+            text=f"Cisco Ringtone Converter | v{APP_VERSION}",
             text_color="gray",
             font=ctk.CTkFont(size=12)
         ).pack(pady=12)
@@ -338,7 +372,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
         ctk.CTkLabel(
             panel,
-            text="Version 1.1.0\\nDeveloped by az37661sammy"
+            text=f"Version {APP_VERSION}\\nDeveloped by az37661sammy"
         ).pack(pady=5)
 
         ctk.CTkLabel(
