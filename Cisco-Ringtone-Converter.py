@@ -346,6 +346,26 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             command=self.show_about
         ).pack(pady=(0, 12))
 
+    def _set_child_window_icon(self, window):
+        """Apply the application icon to secondary windows."""
+        import sys
+
+        base = Path(getattr(
+            sys, "_MEIPASS", Path(__file__).resolve().parent
+        ))
+        icon = base / "assets" / "app.ico"
+
+        if icon.is_file():
+            def apply_icon():
+                try:
+                    if window.winfo_exists():
+                        window.iconbitmap(str(icon))
+                except Exception:
+                    pass
+
+            apply_icon()
+            window.after(200, apply_icon)
+
     def show_about(self):
         existing = getattr(self, "about_window", None)
 
@@ -357,6 +377,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
         window = ctk.CTkToplevel(self)
         self.about_window = window
         window.title("About & Licenses")
+        self._set_child_window_icon(window)
         window.geometry("480x580")
         window.minsize(440, 540)
         window.transient(self)
@@ -414,7 +435,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
         ctk.CTkLabel(
             panel,
-            text="Independent community project.\\n"
+            text="Independent community project.\n"
                  "Not affiliated with Cisco Systems, Inc.",
             text_color="gray",
             wraplength=380
@@ -428,6 +449,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
             window = ctk.CTkToplevel(self)
             window.title(path.name)
+            self._set_child_window_icon(window)
             window.geometry("720x600")
             window.transient(self.about_window)
 
