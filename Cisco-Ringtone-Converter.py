@@ -421,8 +421,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
                  "Cisco-Ringtone-Converter")),
             ("FFmpeg Source Code",
              lambda: webbrowser.open(
-                 "https://github.com/az37661sammy/"
-                 "Cisco-Ringtone-Converter/releases"))
+                 "https://github.com/FFmpeg/FFmpeg"))
         ]
 
         for label, action in actions:
