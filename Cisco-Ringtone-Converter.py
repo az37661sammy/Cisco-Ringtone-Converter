@@ -10,6 +10,7 @@ import webbrowser
 import zipfile
 
 from converter import convert_to_raw, convert_to_rwb, SUPPORTED_FORMATS
+from ringlist_generator import open_ringlist_generator
 
 
 ctk.set_appearance_mode("dark")
@@ -23,7 +24,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
         self.TkdndVersion = TkinterDnD._require(self)
 
         self.title("Cisco Ringtone Converter")
-        self.iconbitmap(str(Path(__file__).resolve().parent / "assets" / "app.ico"))
+        self.iconbitmap(str(Path(getattr(__import__("sys"), "_MEIPASS", Path(__file__).resolve().parent)) / "assets" / "app.ico"))
         self.geometry("720x800")
         self.minsize(680, 800)
 
@@ -216,6 +217,13 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             command=self.convert
         )
         self.convert_button.pack(fill="x", padx=20, pady=10)
+        ctk.CTkButton(
+            panel,
+            text="Ringlist XML Generator",
+            height=45,
+            font=ctk.CTkFont(size=17, weight="bold"),
+            command=lambda: open_ringlist_generator(self)
+        ).pack(fill="x", padx=20, pady=(0, 10))
 
         self.status = ctk.CTkLabel(
             panel,
@@ -227,7 +235,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
         ctk.CTkLabel(
             self,
-            text="Cisco Ringtone Converter | v1.1.0",
+            text="Cisco Ringtone Converter | v1.2.0",
             text_color="gray",
             font=ctk.CTkFont(size=12)
         ).pack(pady=12)
