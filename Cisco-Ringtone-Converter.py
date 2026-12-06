@@ -12,6 +12,7 @@ import json
 import os
 
 from converter import convert_to_raw, convert_to_rwb, SUPPORTED_FORMATS
+from phone_profiles import PROFILES, get_profile, validate_planned_duration, validate_file
 from conversion_history import record_success
 from conversion_history_window import open_conversion_history
 from ringtone_library_window import open_ringtone_library
@@ -75,7 +76,11 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
         self.volume = ctk.DoubleVar(value=100)
 
         self.output_format = ctk.StringVar(value="RAW")
+        self.phone_profile_key = ctk.StringVar(value="manual")
         self.build_interface()
+        self.output_format.trace_add("write", lambda *_: self.after_idle(self._update_profile_guidance))
+        self.duration.trace_add("write", lambda *_: self.after_idle(self._update_profile_guidance))
+        self._update_profile_guidance()
         self.protocol("WM_DELETE_WINDOW", self.close_app)
         self.after(2500, self._begin_github_update_check)
 
@@ -207,6 +212,28 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             width=90,
             command=self.browse_file
         ).pack(side="right", padx=(10, 0))
+
+        ctk.CTkLabel(
+            panel,
+            text="Cisco phone profile (optional)",
+            font=ctk.CTkFont(size=16, weight="bold")
+        ).pack(anchor="w", padx=20, pady=(15, 6))
+
+        self.profile_labels = {profile.label: profile.key for profile in PROFILES}
+        self.profile_menu = ctk.CTkOptionMenu(
+            panel,
+            values=list(self.profile_labels),
+            command=self._change_phone_profile,
+        )
+        self.profile_menu.pack(fill="x", padx=20, pady=(0, 6))
+        self.profile_menu.set(PROFILES[0].label)
+        self.profile_note = ctk.CTkLabel(
+            panel,
+            text=PROFILES[0].description,
+            anchor="w", justify="left", wraplength=560,
+            text_color="gray",
+        )
+        self.profile_note.pack(fill="x", padx=20, pady=(0, 7))
 
         ctk.CTkLabel(
             panel,
@@ -606,6 +633,31 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             "volume": self.volume.get()
         }
 
+    def _change_phone_profile(self, label):
+        key = self.profile_labels.get(label, "manual")
+        self.phone_profile_key.set(key)
+        profile = get_profile(key)
+        if profile.recommended_format:
+            # Recommend a format, but leave RAW/RWB manually selectable.
+            self.output_format.set(profile.recommended_format)
+            self.update_format(profile.recommended_format)
+        self._update_profile_guidance()
+
+    def _update_profile_guidance(self):
+        if not hasattr(self, "profile_note"):
+            return
+        profile = get_profile(self.phone_profile_key.get())
+        try:
+            raw = self.duration.get().strip().lower()
+            seconds = None if raw == "full" else float(raw)
+            result = validate_planned_duration(
+                self.output_format.get(), seconds, profile.key
+            )
+            message = " ".join(result.messages)
+        except (ValueError, TypeError) as exc:
+            message = f"Enter a valid ringtone duration to check this profile: {exc}"
+        self.profile_note.configure(text=profile.description + "\n" + message)
+
     def update_format(self, value):
         self.stop_preview()
 
@@ -770,6 +822,17 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
                     "The ringtone was converted successfully, but the "
                     "conversion history could not be saved.\n\n"
                     + str(history_error),
+                )
+
+            try:
+                profile_result = validate_file(output, self.phone_profile_key.get())
+                self.profile_note.configure(
+                    text=get_profile(self.phone_profile_key.get()).description
+                    + "\nFinished file: " + " ".join(profile_result.messages)
+                )
+            except (OSError, ValueError) as profile_error:
+                self.profile_note.configure(
+                    text="Profile validation unavailable: " + str(profile_error)
                 )
 
             self.status.configure(
