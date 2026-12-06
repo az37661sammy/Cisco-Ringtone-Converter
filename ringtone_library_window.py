@@ -13,6 +13,7 @@ from tkinter import filedialog, messagebox
 import customtkinter as ctk
 
 from ringtone_preview import RingtonePreview
+from ringtone_zip_export import export_ringtone_zip
 
 from ringtone_library import (
     add_ringtone,
@@ -37,9 +38,12 @@ class RingtoneLibraryWindow(ctk.CTkToplevel):
         self.protocol("WM_DELETE_WINDOW", self._close_window)
         self._items: list[dict] = []
         self._selected_index: int | None = None
+        self._export_indices: set[int] = set()
+        self._visible_indices: list[int] = []
+        self._select_all_var = ctk.BooleanVar(value=False)
         self._search_var = ctk.StringVar()
         self._format_var = ctk.StringVar(value="All")
-        self._search_var.trace_add("write", lambda *_: self._render())
+        self._search_var.trace_add("write", lambda *_: self.clear_export_selection())
         self._build_ui()
         self.refresh()
         self.after(150, self.lift)
@@ -67,8 +71,24 @@ class RingtoneLibraryWindow(ctk.CTkToplevel):
         ctk.CTkOptionMenu(
             toolbar, variable=self._format_var,
             values=["All", "RAW", "RWB"], width=110,
-            command=lambda _value: self._render(),
+            command=lambda _value: self.clear_export_selection(),
         ).pack(side="right")
+
+        export_bar = ctk.CTkFrame(self, fg_color="transparent")
+        export_bar.pack(fill="x", padx=22, pady=(0, 8))
+        ctk.CTkCheckBox(
+            export_bar, text="Select All (visible)", variable=self._select_all_var,
+            command=self.toggle_export_all,
+        ).pack(side="left")
+        self.export_button = ctk.CTkButton(
+            export_bar, text="Export ZIP Package", width=160,
+            command=self.export_selected_zip, state="disabled",
+        )
+        self.export_button.pack(side="right")
+        ctk.CTkButton(
+            export_bar, text="Clear Selection", width=120,
+            command=self.clear_export_selection,
+        ).pack(side="right", padx=(0, 8))
 
         self.list_frame = ctk.CTkScrollableFrame(self, label_text="Saved ringtones")
         self.list_frame.pack(fill="both", expand=True, padx=20, pady=(0, 10))
@@ -124,6 +144,7 @@ class RingtoneLibraryWindow(ctk.CTkToplevel):
     def refresh(self):
         self._items = load_library()
         self._selected_index = None
+        self._export_indices.clear()
         self._render()
 
     def _render(self):
@@ -133,7 +154,7 @@ class RingtoneLibraryWindow(ctk.CTkToplevel):
             child.destroy()
         query = self._search_var.get().strip().casefold()
         selected_format = self._format_var.get()
-        visible = 0
+        self._visible_indices = []
         selected_is_visible = False
         for index, item in enumerate(self._items):
             fmt = str(item.get("format", "")).upper()
@@ -143,30 +164,90 @@ class RingtoneLibraryWindow(ctk.CTkToplevel):
             name = str(item.get("name", Path(path).name))
             if query and query not in (name + " " + path).casefold():
                 continue
-            visible += 1
+            self._visible_indices.append(index)
             selected_is_visible |= index == self._selected_index
             missing = not ringtone_exists(item)
             label = f"{name}   |   {fmt}   |   {self._display_date(item.get('added_at'))}"
             if missing:
                 label += "   |   File missing"
+            row = ctk.CTkFrame(self.list_frame, fg_color="transparent")
+            row.pack(fill="x", padx=5, pady=3)
+            checkbox = ctk.CTkCheckBox(
+                row, text="", width=28,
+                command=lambda i=index: self.toggle_export_entry(i),
+            )
+            checkbox.pack(side="left", padx=(3, 5))
+            if index in self._export_indices:
+                checkbox.select()
             ctk.CTkButton(
-                self.list_frame, text=label, anchor="w", height=38,
+                row, text=label, anchor="w", height=38,
                 fg_color=("#beddf0", "#24567b") if index == self._selected_index
                 else ("gray80", "gray24"),
                 text_color=("black", "white"),
                 hover_color=("gray70", "gray32"),
                 command=lambda i=index: self._select(i),
-            ).pack(fill="x", padx=5, pady=3)
+            ).pack(side="left", fill="x", expand=True)
         if not selected_is_visible:
             self._selected_index = None
-        if visible == 0:
+        if not self._visible_indices:
             ctk.CTkLabel(
                 self.list_frame, text="No matching ringtones found.", text_color="gray",
             ).pack(pady=24)
+        self._select_all_var.set(bool(self._visible_indices) and all(
+            i in self._export_indices for i in self._visible_indices
+        ))
+        self.export_button.configure(state="normal" if self._export_indices else "disabled")
         self._update_details()
         self.count_label.configure(
-            text=f"Showing {visible} of {len(self._items)} saved ringtones. "
-                 "Files are referenced, not copied."
+            text=f"Showing {len(self._visible_indices)} of {len(self._items)} saved ringtones "
+                 f"({len(self._export_indices)} selected for ZIP). Files are referenced, not copied."
+        )
+
+    def toggle_export_entry(self, index):
+        if index in self._export_indices:
+            self._export_indices.remove(index)
+        else:
+            self._export_indices.add(index)
+        self._render()
+
+    def toggle_export_all(self):
+        if self._select_all_var.get():
+            self._export_indices.update(self._visible_indices)
+        else:
+            self._export_indices.difference_update(self._visible_indices)
+        self._render()
+
+    def clear_export_selection(self):
+        self._export_indices.clear()
+        self._render()
+
+    def export_selected_zip(self):
+        selected = sorted(i for i in self._export_indices if 0 <= i < len(self._items))
+        if not selected:
+            return
+        paths = [str(self._items[i].get("path", "")) for i in selected]
+        if any(not path or not Path(path).is_file() for path in paths):
+            messagebox.showwarning(
+                "Missing Ringtone", "One or more selected ringtones are missing. "
+                "Locate or remove them before exporting.", parent=self,
+            )
+            return
+        destination = filedialog.asksaveasfilename(
+            parent=self, title="Export Cisco ringtone ZIP package",
+            defaultextension=".zip", initialfile="Cisco-Ringtones.zip",
+            filetypes=[("ZIP archive", "*.zip")],
+        )
+        if not destination:
+            return
+        try:
+            result = export_ringtone_zip(paths, destination)
+        except (OSError, ValueError) as error:
+            messagebox.showerror("ZIP Export Error", str(error), parent=self)
+            return
+        messagebox.showinfo(
+            "ZIP Package Created",
+            f"Exported {result['ringtones']} ringtone(s) with matching Ringlist XML.\n\n"
+            f"Saved to:\n{result['path']}", parent=self,
         )
 
     def _select(self, index):
