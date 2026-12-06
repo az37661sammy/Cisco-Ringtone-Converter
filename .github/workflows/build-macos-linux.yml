@@ -236,9 +236,54 @@ jobs:
 
       - name: Package Linux application
         if: runner.os == 'Linux'
+        shell: bash
         run: |
+          set -euo pipefail
+
+          APP="dist/Cisco Ringtone Converter"
+
           mkdir -p artifacts
-          tar -czf "artifacts/Cisco-Ringtone-Converter-${{ matrix.target }}.tar.gz"             -C dist "Cisco Ringtone Converter"
+
+          cp install-linux.sh "$APP/install-linux.sh"
+          chmod +x "$APP/install-linux.sh"
+
+          bash -n "$APP/install-linux.sh"
+
+          cat > "$APP/READ ME - Installation.txt" <<'EOF'
+          Cisco Ringtone Converter v1.3.0
+          Linux Installation Instructions
+
+          PORTABLE MODE
+
+          1. Extract the downloaded archive.
+          2. Open the Cisco Ringtone Converter folder.
+          3. Launch the Cisco Ringtone Converter executable.
+
+          INSTALLATION MODE
+
+          1. Open the extracted application folder.
+          2. Open a Terminal in that folder.
+          3. Run: bash install-linux.sh
+          4. Open Cisco Ringtone Converter from Applications.
+
+          Administrator privileges are not required.
+          Python and FFmpeg are included.
+
+          Official project:
+          https://github.com/az37661sammy/Cisco-Ringtone-Converter
+          EOF
+
+          test -x "$APP/install-linux.sh"
+          test -f "$APP/_internal/assets/app.png"
+
+          PACKAGE="artifacts/Cisco-Ringtone-Converter-${{ matrix.target }}.tar.gz"
+
+          tar -czf "$PACKAGE" -C dist "Cisco Ringtone Converter"
+
+          sha256sum "$PACKAGE" > "$PACKAGE.sha256"
+
+          echo "PASS: Linux installation helper included."
+          echo "PASS: Linux package created."
 
       - name: Upload application package
         uses: actions/upload-artifact@v4
