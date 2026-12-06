@@ -1,4 +1,4 @@
-"""Visual waveform selector for Cisco Ringtone Converter v1.2.0.
+"""Visual waveform selector for Cisco Ringtone Converter v1.3.0.
 
 Waveform is decoded with the application's bundled FFmpeg. The preview graph is
 limited to the first ten minutes to avoid exhausting memory on large files.

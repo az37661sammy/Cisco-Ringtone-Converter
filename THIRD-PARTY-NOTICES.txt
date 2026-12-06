@@ -1,4 +1,4 @@
-Cisco Ringtone Converter v1.2.0
+Cisco Ringtone Converter v1.3.0
 Copyright (c) 2026 az37661sammy
 
 APPLICATION LICENSE

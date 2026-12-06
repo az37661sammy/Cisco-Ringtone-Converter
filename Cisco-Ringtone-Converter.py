@@ -12,10 +12,12 @@ import json
 import os
 
 from converter import convert_to_raw, convert_to_rwb, SUPPORTED_FORMATS
+from conversion_history import record_success
+from conversion_history_window import open_conversion_history
 from waveform_editor import open_waveform_editor
 from ringlist_generator import open_ringlist_generator
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 
 
 def _appearance_settings_file():
@@ -319,6 +321,15 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             height=45,
             font=ctk.CTkFont(size=17, weight="bold"),
             command=lambda: open_ringlist_generator(self)
+        ).pack(fill="x", padx=20, pady=(0, 10))
+
+
+        ctk.CTkButton(
+            panel,
+            text="Conversion History",
+            height=45,
+            font=ctk.CTkFont(size=17, weight="bold"),
+            command=lambda: open_conversion_history(self)
         ).pack(fill="x", padx=20, pady=(0, 10))
 
         self.status = ctk.CTkLabel(
@@ -735,6 +746,22 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
                 output_file=output,
                 **settings
             )
+            # Recording history must never invalidate a successful conversion.
+            try:
+                record_success(
+                    settings["input_file"],
+                    output,
+                    self.output_format.get(),
+                    duration=result.get("duration"),
+                    size=result.get("size"),
+                )
+            except Exception as history_error:
+                messagebox.showwarning(
+                    "History Not Saved",
+                    "The ringtone was converted successfully, but the "
+                    "conversion history could not be saved.\n\n"
+                    + str(history_error),
+                )
 
             self.status.configure(
                 text=f"Successfully converted: {result['filename']}",

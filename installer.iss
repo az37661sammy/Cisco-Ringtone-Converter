@@ -2,13 +2,13 @@
 SetupIconFile=assets\setup.ico
 AppId=CiscoRingtoneConverter
 AppName=Cisco Ringtone Converter
-AppVersion=1.2.0
+AppVersion=1.3.0
 AppPublisher=Cisco Ringtone Converter
 DefaultDirName={localappdata}\Programs\Cisco Ringtone Converter
 DefaultGroupName=Cisco Ringtone Converter
 DisableProgramGroupPage=yes
 OutputDir=release
-OutputBaseFilename=Cisco-Ringtone-Converter-v1.2.0-Setup
+OutputBaseFilename=Cisco-Ringtone-Converter-v1.3.0-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
