@@ -23,4 +23,9 @@ Desktop.ini
 # Local binaries and generated build files
 /bin/ffmpeg.exe
 /*.spec
+!/Cisco-Ringtone-Converter-Portable.spec
 /main.py
+
+# Temporary development backups
+*.before-*
+/test-output/

@@ -7,7 +7,7 @@ AppPublisher=Cisco Ringtone Converter
 DefaultDirName={localappdata}\Programs\Cisco Ringtone Converter
 DefaultGroupName=Cisco Ringtone Converter
 DisableProgramGroupPage=yes
-OutputDir=release
+OutputDir=release\v1.3.0
 OutputBaseFilename=Cisco-Ringtone-Converter-v1.3.0-Setup
 Compression=lzma2
 SolidCompression=yes
@@ -25,7 +25,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
-Source: "dist\Cisco-Ringtone-Converter-Portable.exe"; DestDir: "{app}"; DestName: "Cisco-Ringtone-Converter.exe"; Flags: ignoreversion
+Source: "release\v1.3.0\Cisco-Ringtone-Converter-Portable.exe"; DestDir: "{app}"; DestName: "Cisco-Ringtone-Converter.exe"; Flags: ignoreversion
 
 Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
