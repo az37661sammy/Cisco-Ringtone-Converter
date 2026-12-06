@@ -50,8 +50,9 @@ def main():
             "--add-binary", f"{ffmpeg}:bin"
         ])
     else:
-        print("WARNING: Native bundled FFmpeg not found.")
-        print("The application will require external FFmpeg.")
+        raise SystemExit(
+            f"ERROR: Required bundled FFmpeg not found: {ffmpeg}"
+        )
 
     command.append(str(ROOT / "Cisco-Ringtone-Converter.py"))
 

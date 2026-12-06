@@ -37,11 +37,40 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-tk ffmpeg
+          sudo apt-get install -y python3-tk build-essential
 
-      - name: Install macOS dependencies
-        if: runner.os == 'macOS'
-        run: brew install ffmpeg
+      - name: Build native FFmpeg
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FFMPEG_VERSION="7.1.1"
+          ROOT="$GITHUB_WORKSPACE"
+
+          mkdir -p "$ROOT/bin"
+          mkdir -p "$ROOT/licenses/native-ffmpeg"
+
+          curl --fail --location --retry 3             "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"             -o "$RUNNER_TEMP/ffmpeg.tar.xz"
+
+          tar -xf "$RUNNER_TEMP/ffmpeg.tar.xz" -C "$RUNNER_TEMP"
+
+          cd "$RUNNER_TEMP/ffmpeg-${FFMPEG_VERSION}"
+
+          ./configure             --disable-autodetect             --disable-shared             --enable-static             --disable-x86asm             --disable-doc             --disable-debug             --disable-ffplay             --disable-ffprobe             --disable-network
+
+          make -j4 ffmpeg
+
+          cp ffmpeg "$ROOT/bin/ffmpeg"
+          chmod +x "$ROOT/bin/ffmpeg"
+
+          cp COPYING.LGPLv2.1 "$ROOT/licenses/native-ffmpeg/"
+          cp LICENSE.md "$ROOT/licenses/native-ffmpeg/"
+          cp "$RUNNER_TEMP/ffmpeg.tar.xz"             "$ROOT/licenses/native-ffmpeg/ffmpeg-${FFMPEG_VERSION}.tar.xz"
+
+          "$ROOT/bin/ffmpeg" -version             > "$ROOT/licenses/native-ffmpeg/BUILD-INFO.txt"
+
+          "$ROOT/bin/ffmpeg" -version
+          file "$ROOT/bin/ffmpeg"
 
       - name: Install Python dependencies
         run: |
@@ -52,10 +81,49 @@ jobs:
         run: |
           python --version
           python -m PyInstaller --version
-          ffmpeg -version
+          ./bin/ffmpeg -version
 
       - name: Build application
         run: python build_app.py
+
+      - name: Verify bundled FFmpeg
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            ROOT="dist/Cisco Ringtone Converter.app"
+          else
+            ROOT="dist/Cisco Ringtone Converter"
+          fi
+
+          FFMPEG=$(find "$ROOT" -type f -name ffmpeg -print -quit)
+
+          if [ -z "$FFMPEG" ]; then
+            echo "ERROR: Bundled FFmpeg executable not found."
+            exit 1
+          fi
+
+          echo "Bundled FFmpeg: $FFMPEG"
+
+          test -x "$FFMPEG"
+          file "$FFMPEG"
+          "$FFMPEG" -version
+
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            otool -L "$FFMPEG"
+          else
+            ldd "$FFMPEG"
+          fi
+
+          "$FFMPEG" -hide_banner -loglevel error \
+            -f lavfi -i sine=frequency=440:sample_rate=8000 \
+            -t 1 -ac 1 -ar 8000 -f s16le \
+            "$RUNNER_TEMP/ffmpeg-smoke-test.raw"
+
+          test -s "$RUNNER_TEMP/ffmpeg-smoke-test.raw"
+
+          echo "PASS: Bundled FFmpeg audio conversion test."
 
       - name: Package macOS application
         if: runner.os == 'macOS'
