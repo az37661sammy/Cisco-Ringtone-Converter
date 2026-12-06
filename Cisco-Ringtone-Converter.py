@@ -1,10 +1,13 @@
+from app_icons import apply_app_icon
 import customtkinter as ctk
 from tkinterdnd2 import DND_FILES, TkinterDnD
 from tkinter import filedialog, messagebox
 from pathlib import Path
 import subprocess
 import tempfile
-import winsound
+import sys
+if sys.platform == "win32":
+    import winsound
 import wave
 import webbrowser
 import zipfile
@@ -16,6 +19,7 @@ from phone_profiles import PROFILES, get_profile, validate_planned_duration, val
 from conversion_history import record_success
 from conversion_history_window import open_conversion_history
 from ringtone_library_window import open_ringtone_library
+from ringtone_preview import RingtonePreview
 from waveform_editor import open_waveform_editor
 from advanced_waveform_editor import open_advanced_waveform_editor
 from ringlist_generator import open_ringlist_generator
@@ -24,7 +28,22 @@ APP_VERSION = "1.3.0"
 
 
 def _appearance_settings_file():
-    base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / ".config"))
+    """Return the platform-specific appearance settings path."""
+    import sys
+
+    if sys.platform == "win32":
+        base = Path(
+            os.environ.get("LOCALAPPDATA")
+            or (Path.home() / ".config")
+        )
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        config_home = os.environ.get("XDG_CONFIG_HOME")
+        base = Path(config_home) if config_home else Path.home() / ".config"
+        if not base.is_absolute():
+            base = Path.home() / ".config"
+
     return base / "CiscoRingtoneConverter" / "settings.json"
 
 
@@ -64,13 +83,14 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
         self.TkdndVersion = TkinterDnD._require(self)
 
         self.title("Cisco Ringtone Converter")
-        self.iconbitmap(str(Path(getattr(__import__("sys"), "_MEIPASS", Path(__file__).resolve().parent)) / "assets" / "app.ico"))
+        apply_app_icon(self, delayed=False)
         self.geometry("720x800")
         self.minsize(680, 800)
 
         self.source_file = None
         self.preview_audio = None
         self.preview_timer = None
+        self._main_preview_player = RingtonePreview()
 
         self.start_time = ctk.StringVar(value="0.00")
         self.duration = ctk.StringVar(value="30.00")
@@ -407,23 +427,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _set_child_window_icon(self, window):
         """Apply the application icon to secondary windows."""
-        import sys
-
-        base = Path(getattr(
-            sys, "_MEIPASS", Path(__file__).resolve().parent
-        ))
-        icon = base / "assets" / "app.ico"
-
-        if icon.is_file():
-            def apply_icon():
-                try:
-                    if window.winfo_exists():
-                        window.iconbitmap(str(icon))
-                except Exception:
-                    pass
-
-            apply_icon()
-            window.after(200, apply_icon)
+        apply_app_icon(window)
 
     def show_about(self):
         existing = getattr(self, "about_window", None)
@@ -717,8 +721,6 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def preview(self):
         try:
-            from converter import get_ffmpeg_exe
-
             self.stop_preview()
             settings = self.get_settings()
             wideband = self.output_format.get() == "RWB"
@@ -729,40 +731,14 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             audio_file = folder / (
                 "preview.rwb" if wideband else "preview.raw"
             )
-            wav_file = folder / "preview.wav"
 
             self.get_converter()(
                 output_file=audio_file,
                 **settings
             )
 
-            subprocess.run(
-                [
-                    get_ffmpeg_exe(),
-                    "-hide_banner",
-                    "-loglevel", "error",
-                    "-f", "s16le" if wideband else "mulaw",
-                    "-ar", "16000" if wideband else "8000",
-                    "-ac", "1",
-                    "-i", str(audio_file),
-                    "-c:a", "pcm_s16le",
-                    "-y", str(wav_file)
-                ],
-                check=True,
-                capture_output=True,
-                creationflags=subprocess.CREATE_NO_WINDOW
-            )
-
-            with wave.open(str(wav_file), "rb") as audio:
-                playback_ms = (
-                    audio.getnframes() * 1000
-                    + audio.getframerate() - 1
-                ) // audio.getframerate()
-
-            winsound.PlaySound(
-                str(wav_file),
-                winsound.SND_FILENAME | winsound.SND_ASYNC
-            )
+            seconds = self._main_preview_player.play(audio_file)
+            playback_ms = max(1, round(seconds * 1000))
 
             self.status.configure(
                 text="Playing ringtone preview",
@@ -791,7 +767,7 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             self.after_cancel(self.preview_timer)
             self.preview_timer = None
 
-        winsound.PlaySound(None, 0)
+        self._main_preview_player.stop()
 
         folder = getattr(self, "preview_folder", None)
         if folder is not None:
@@ -879,42 +855,46 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
 
 
 if __name__ == "__main__":
-    import ctypes
+    if sys.platform != "win32":
+        app = RingtoneConverter()
+        app.mainloop()
+    else:
+        import ctypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
 
-    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
-    kernel32.CreateMutexW.restype = ctypes.c_void_p
-    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
-    kernel32.CloseHandle.restype = ctypes.c_bool
+        kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+        kernel32.CreateMutexW.restype = ctypes.c_void_p
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel32.CloseHandle.restype = ctypes.c_bool
 
-    user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
-    user32.FindWindowW.restype = ctypes.c_void_p
-    user32.IsIconic.argtypes = [ctypes.c_void_p]
-    user32.IsIconic.restype = ctypes.c_bool
-    user32.ShowWindowAsync.argtypes = [ctypes.c_void_p, ctypes.c_int]
-    user32.ShowWindowAsync.restype = ctypes.c_bool
-    user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
-    user32.SetForegroundWindow.restype = ctypes.c_bool
+        user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
+        user32.FindWindowW.restype = ctypes.c_void_p
+        user32.IsIconic.argtypes = [ctypes.c_void_p]
+        user32.IsIconic.restype = ctypes.c_bool
+        user32.ShowWindowAsync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        user32.ShowWindowAsync.restype = ctypes.c_bool
+        user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
+        user32.SetForegroundWindow.restype = ctypes.c_bool
 
-    mutex = kernel32.CreateMutexW(None, False, "Local\\CiscoRingtoneConverter_SingleInstance_v1")
-    if not mutex:
-        raise ctypes.WinError(ctypes.get_last_error())
+        mutex = kernel32.CreateMutexW(None, False, "Local\\CiscoRingtoneConverter_SingleInstance_v1")
+        if not mutex:
+            raise ctypes.WinError(ctypes.get_last_error())
 
-    already_running = ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
+        already_running = ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
 
-    try:
-        if already_running:
-            hwnd = user32.FindWindowW(None, "Cisco Ringtone Converter")
-            if hwnd:
-                if user32.IsIconic(hwnd):
-                    user32.ShowWindowAsync(hwnd, 9)  # SW_RESTORE
-                else:
-                    user32.ShowWindowAsync(hwnd, 5)  # SW_SHOW
-                user32.SetForegroundWindow(hwnd)
-        else:
-            app = RingtoneConverter()
-            app.mainloop()
-    finally:
-        kernel32.CloseHandle(mutex)
+        try:
+            if already_running:
+                hwnd = user32.FindWindowW(None, "Cisco Ringtone Converter")
+                if hwnd:
+                    if user32.IsIconic(hwnd):
+                        user32.ShowWindowAsync(hwnd, 9)  # SW_RESTORE
+                    else:
+                        user32.ShowWindowAsync(hwnd, 5)  # SW_SHOW
+                    user32.SetForegroundWindow(hwnd)
+            else:
+                app = RingtoneConverter()
+                app.mainloop()
+        finally:
+            kernel32.CloseHandle(mutex)

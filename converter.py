@@ -7,27 +7,36 @@ import shutil
 from audio_fades import build_audio_filter
 
 def get_ffmpeg_exe():
+    """Locate FFmpeg on Windows, macOS, or Linux."""
+    name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
+
     override = os.environ.get("CISCO_FFMPEG_PATH")
     if override:
-        if Path(override).is_file():
-            return str(Path(override).resolve())
+        candidate = Path(override).expanduser()
+        if candidate.is_file():
+            return str(candidate.resolve())
         raise FileNotFoundError("Custom FFmpeg executable not found.")
 
-    if getattr(sys, "frozen", False):
-        external = Path(sys.executable).resolve().parent / "ffmpeg.exe"
-        if external.is_file():
-            return str(external)
+    locations = []
 
-    bundled = Path(__file__).resolve().parent / "bin" / "ffmpeg.exe"
-    if bundled.is_file():
-        return str(bundled)
+    if getattr(sys, "frozen", False):
+        locations.append(Path(sys.executable).resolve().parent)
+        locations.append(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)))
+
+    locations.append(Path(__file__).resolve().parent)
+
+    for base in locations:
+        for candidate in (base / "bin" / name, base / name):
+            if candidate.is_file():
+                return str(candidate)
 
     installed = shutil.which("ffmpeg")
     if installed:
         return installed
 
-    raise FileNotFoundError("FFmpeg executable not found.")
-
+    raise FileNotFoundError(
+        "FFmpeg executable not found. Install FFmpeg or set CISCO_FFMPEG_PATH."
+    )
 
 SAMPLE_RATE = 8000
 MIN_SAMPLES = 240
