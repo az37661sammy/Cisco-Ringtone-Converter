@@ -4,6 +4,7 @@ from pathlib import Path
 import os
 import sys
 import shutil
+from audio_fades import build_audio_filter
 
 def get_ffmpeg_exe():
     override = os.environ.get("CISCO_FFMPEG_PATH")
@@ -43,7 +44,9 @@ def convert_to_raw(
     output_file,
     start_time=0.0,
     duration=30.0,
-    volume=100
+    volume=100,
+    fade_in=0.0,
+    fade_out=0.0
 ):
     source = Path(input_file)
     destination = Path(output_file)
@@ -79,7 +82,7 @@ def convert_to_raw(
         "-vn",
         "-ac", "1",
         "-ar", str(SAMPLE_RATE),
-        "-af", f"volume={volume / 100}",
+        "-af", build_audio_filter(volume, fade_in, fade_out, duration),
         "-c:a", "pcm_mulaw",
         "-f", "mulaw",
         "pipe:1"
@@ -128,7 +131,9 @@ def convert_to_rwb(
     output_file,
     start_time=0.0,
     duration=30.0,
-    volume=100
+    volume=100,
+    fade_in=0.0,
+    fade_out=0.0
 ):
     source = Path(input_file)
     destination = Path(output_file)
@@ -162,7 +167,7 @@ def convert_to_rwb(
         "-vn",
         "-ac", "1",
         "-ar", "16000",
-        "-af", f"volume={volume / 100}",
+        "-af", build_audio_filter(volume, fade_in, fade_out, duration),
         "-c:a", "pcm_s16le",
         "-f", "s16le",
         "pipe:1"

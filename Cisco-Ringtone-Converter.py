@@ -17,6 +17,7 @@ from conversion_history import record_success
 from conversion_history_window import open_conversion_history
 from ringtone_library_window import open_ringtone_library
 from waveform_editor import open_waveform_editor
+from advanced_waveform_editor import open_advanced_waveform_editor
 from ringlist_generator import open_ringlist_generator
 
 APP_VERSION = "1.3.0"
@@ -76,6 +77,9 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
         self.volume = ctk.DoubleVar(value=100)
 
         self.output_format = ctk.StringVar(value="RAW")
+        self.advanced_fade_in = 0.0
+        self.advanced_fade_out = 0.0
+        self.advanced_fade_source = None
         self.phone_profile_key = ctk.StringVar(value="manual")
         self.build_interface()
         self.output_format.trace_add("write", lambda *_: self.after_idle(self._update_profile_guidance))
@@ -282,8 +286,16 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             text="Visual Waveform Editor",
             height=40,
             font=ctk.CTkFont(size=15, weight="bold"),
-            command=lambda: open_waveform_editor(self)
+            command=self._open_standard_editor
         ).pack(fill="x", padx=20, pady=(4, 8))
+
+        ctk.CTkButton(
+            panel,
+            text="Advanced Waveform Editor",
+            height=40,
+            font=ctk.CTkFont(size=15, weight="bold"),
+            command=lambda: open_advanced_waveform_editor(self)
+        ).pack(fill="x", padx=20, pady=(0, 8))
 
         self.volume_label = ctk.CTkLabel(
             panel,
@@ -620,6 +632,13 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             text=f"Volume: {int(value)}%"
         )
 
+    def _open_standard_editor(self):
+        # Standard Editor explicitly switches back to no advanced fade effects.
+        self.advanced_fade_in = 0.0
+        self.advanced_fade_out = 0.0
+        self.advanced_fade_source = None
+        open_waveform_editor(self)
+
     def get_settings(self):
         source = self.file_entry.get().strip()
 
@@ -630,7 +649,9 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             "input_file": source,
             "start_time": float(self.start_time.get()),
             "duration": None if self.duration.get().strip().lower() == "full" else float(self.duration.get()),
-            "volume": self.volume.get()
+            "volume": self.volume.get(),
+            "fade_in": self.advanced_fade_in if self.advanced_fade_source == str(Path(source).resolve()) else 0.0,
+            "fade_out": self.advanced_fade_out if self.advanced_fade_source == str(Path(source).resolve()) else 0.0
         }
 
     def _change_phone_profile(self, label):
