@@ -86,6 +86,21 @@ jobs:
       - name: Build application
         run: python build_app.py
 
+      - name: Sign macOS application
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          APP="dist/Cisco Ringtone Converter.app"
+
+          codesign --force --sign - "$APP"
+
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign --display --verbose=4 "$APP"
+
+          echo "PASS: macOS application signature verified."
+
       - name: Verify bundled FFmpeg
         shell: bash
         run: |
@@ -127,9 +142,55 @@ jobs:
 
       - name: Package macOS application
         if: runner.os == 'macOS'
+        shell: bash
         run: |
+          set -euo pipefail
+
           mkdir -p artifacts
-          ditto -c -k --sequesterRsrc --keepParent             "dist/Cisco Ringtone Converter.app"             "artifacts/Cisco-Ringtone-Converter-${{ matrix.target }}.zip"
+
+          STAGING="$RUNNER_TEMP/dmg-staging"
+          mkdir -p "$STAGING"
+
+          ditto "dist/Cisco Ringtone Converter.app" \
+            "$STAGING/Cisco Ringtone Converter.app"
+
+          ln -s /Applications "$STAGING/Applications"
+
+          cat > "$STAGING/READ ME - Installation.txt" <<'EOF'
+          Cisco Ringtone Converter v1.3.0
+          macOS Installation Instructions
+
+          1. Drag Cisco Ringtone Converter into Applications.
+          2. Verify that you downloaded the official GitHub release.
+          3. If macOS blocks the application, open Terminal and run:
+
+          xattr -dr com.apple.quarantine "/Applications/Cisco Ringtone Converter.app"
+
+          4. Open Cisco Ringtone Converter from Applications.
+
+          This application uses ad-hoc code signing and is not
+          notarized by Apple.
+
+          No Apple Developer account, separate FFmpeg installation,
+          or system-wide security changes are required.
+
+          Official project:
+          https://github.com/az37661sammy/Cisco-Ringtone-Converter
+          EOF
+
+          DMG="artifacts/Cisco-Ringtone-Converter-${{ matrix.target }}.dmg"
+
+          hdiutil create \
+            -volname "Cisco Ringtone Converter" \
+            -srcfolder "$STAGING" \
+            -format UDZO \
+            -ov "$DMG"
+
+          hdiutil verify "$DMG"
+
+          shasum -a 256 "$DMG" > "$DMG.sha256"
+
+          echo "PASS: macOS DMG installer created."
 
       - name: Package Linux application
         if: runner.os == 'Linux'
