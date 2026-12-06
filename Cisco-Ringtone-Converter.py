@@ -14,6 +14,7 @@ import os
 from converter import convert_to_raw, convert_to_rwb, SUPPORTED_FORMATS
 from conversion_history import record_success
 from conversion_history_window import open_conversion_history
+from ringtone_library_window import open_ringtone_library
 from waveform_editor import open_waveform_editor
 from ringlist_generator import open_ringlist_generator
 
@@ -330,6 +331,14 @@ class RingtoneConverter(ctk.CTk, TkinterDnD.DnDWrapper):
             height=45,
             font=ctk.CTkFont(size=17, weight="bold"),
             command=lambda: open_conversion_history(self)
+        ).pack(fill="x", padx=20, pady=(0, 10))
+
+        ctk.CTkButton(
+            panel,
+            text="Ringtone Library",
+            height=45,
+            font=ctk.CTkFont(size=17, weight="bold"),
+            command=lambda: open_ringtone_library(self)
         ).pack(fill="x", padx=20, pady=(0, 10))
 
         self.status = ctk.CTkLabel(
