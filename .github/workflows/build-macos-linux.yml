@@ -56,7 +56,29 @@ jobs:
 
           cd "$RUNNER_TEMP/ffmpeg-${FFMPEG_VERSION}"
 
-          ./configure             --disable-autodetect             --disable-shared             --enable-static             --disable-x86asm             --disable-doc             --disable-debug             --disable-ffplay             --disable-ffprobe             --disable-network
+          EXTRA_FLAGS=()
+
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            if [ "$(uname -m)" = "x86_64" ]; then
+              export MACOSX_DEPLOYMENT_TARGET=10.13
+              EXTRA_FLAGS+=(
+                "--extra-ldflags=-mmacosx-version-min=10.13 -Wl,-no_fixup_chains"
+              )
+            else
+              export MACOSX_DEPLOYMENT_TARGET=11.0
+              EXTRA_FLAGS+=(
+                "--extra-ldflags=-mmacosx-version-min=11.0"
+              )
+            fi
+
+            EXTRA_FLAGS+=(
+              "--extra-cflags=-mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET"
+            )
+
+            echo "macOS deployment target: $MACOSX_DEPLOYMENT_TARGET"
+          fi
+
+          ./configure "${EXTRA_FLAGS[@]}" --disable-autodetect             --disable-shared             --enable-static             --disable-x86asm             --disable-doc             --disable-debug             --disable-ffplay             --disable-ffprobe             --disable-network
 
           make -j4 ffmpeg
 
@@ -127,6 +149,18 @@ jobs:
 
           if [ "$RUNNER_OS" = "macOS" ]; then
             otool -L "$FFMPEG"
+            otool -l "$FFMPEG" > "$RUNNER_TEMP/ffmpeg-load-commands.txt"
+
+            if [ "$(uname -m)" = "x86_64" ]; then
+              if grep -q "LC_DYLD_CHAINED_FIXUPS" "$RUNNER_TEMP/ffmpeg-load-commands.txt"; then
+                echo "ERROR: FFmpeg contains incompatible chained fixups."
+                exit 1
+              fi
+
+              echo "PASS: No incompatible chained fixups."
+            fi
+
+            vtool -show-build "$FFMPEG"
           else
             ldd "$FFMPEG"
           fi
@@ -162,11 +196,19 @@ jobs:
 
           1. Drag Cisco Ringtone Converter into Applications.
           2. Verify that you downloaded the official GitHub release.
-          3. If macOS blocks the application, open Terminal and run:
+          3. Attempt to open Cisco Ringtone Converter.
+          4. If macOS displays an unidentified developer warning,
+             dismiss the warning.
+          5. Open System Settings > Privacy & Security.
 
-          xattr -dr com.apple.quarantine "/Applications/Cisco Ringtone Converter.app"
+             On older macOS versions, open:
+             System Preferences > Security & Privacy > General.
 
-          4. Open Cisco Ringtone Converter from Applications.
+          6. Click Open Anyway and confirm the security prompt.
+          7. Launch Cisco Ringtone Converter.
+
+          Only approve the application if you trust its source.
+          No Terminal commands are required.
 
           This application uses ad-hoc code signing and is not
           notarized by Apple.
